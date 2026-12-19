@@ -1,0 +1,69 @@
+name: Publish to npm
+
+on:
+  # 手动触发：可指定发布哪个包
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 要发布的包
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - ruisi
+          - ruisi-core
+  # 推送 v* 标签时自动发布两个包（例：git tag v1.0.0 && git push origin v1.0.0）
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Determine publish targets
+        id: targets
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "ruisi=true"  >> "$GITHUB_OUTPUT"
+            echo "core=true"   >> "$GITHUB_OUTPUT"
+          else
+            p="${{ github.event.inputs.package }}"
+            if [ "$p" = "all" ] || [ "$p" = "ruisi" ];      then echo "ruisi=true"  >> "$GITHUB_OUTPUT"; else echo "ruisi=false"  >> "$GITHUB_OUTPUT"; fi
+            if [ "$p" = "all" ] || [ "$p" = "ruisi-core" ]; then echo "core=true"   >> "$GITHUB_OUTPUT"; else echo "core=false"   >> "$GITHUB_OUTPUT"; fi
+          fi
+
+      - name: Test ruisi
+        if: steps.targets.outputs.ruisi == 'true'
+        working-directory: packages/ruisi
+        run: npm test
+
+      - name: Test ruisi-core
+        if: steps.targets.outputs.core == 'true'
+        working-directory: packages/ruisi-core
+        run: npm test
+
+      - name: Publish ruisi
+        if: steps.targets.outputs.ruisi == 'true'
+        working-directory: packages/ruisi
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish ruisi-core
+        if: steps.targets.outputs.core == 'true'
+        working-directory: packages/ruisi-core
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
