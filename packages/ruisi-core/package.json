@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Ruisi Editor CRDT collaboration core — Doc / SyncClient / UndoManager / stores / Markdown round-trip. Zero dependencies, zero DOM.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/caidiekeji/RuisiEditor.git",
+    "directory": "packages/ruisi-core"
+  },
+  "homepage": "https://github.com/caidiekeji/RuisiEditor#readme",
+  "bugs": "https://github.com/caidiekeji/RuisiEditor/issues",
   "main": "ruisi-core.js",
   "browser": "ruisi-core.js",
   "unpkg": "ruisi-core.js",
