@@ -1,0 +1,48 @@
+{
+  "name": "ruisi",
+  "version": "1.0.0",
+  "description": "多人实时协作组件库：CRDT 内核 + 文档编辑器 / 在线表格 / 思维导图，挂载到任意容器即可使用，不依赖外部 HTML。",
+  "license": "MIT",
+  "main": "index.js",
+  "browser": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./core": "./core.js",
+    "./editor": "./editor.js",
+    "./sheet": "./sheet.js",
+    "./sheet-core": "./sheet.core.js",
+    "./mindmap": "./mindmap.js",
+    "./server": "./server.js"
+  },
+  "bin": {
+    "ruisi-server": "server.js"
+  },
+  "files": [
+    "index.js",
+    "core.js",
+    "editor.js",
+    "sheet.core.js",
+    "sheet.js",
+    "sheet.impl.js",
+    "mindmap.js",
+    "mindmap.impl.js",
+    "server.js",
+    "README.md",
+    "test.js"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "keywords": [
+    "crdt",
+    "collaboration",
+    "editor",
+    "spreadsheet",
+    "mindmap",
+    "realtime"
+  ],
+  "engines": {
+    "node": ">=14"
+  }
+}

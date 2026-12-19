@@ -1,0 +1,30 @@
+{
+  "name": "ruisi-core",
+  "version": "0.1.0",
+  "description": "Ruisi Editor CRDT collaboration core — Doc / SyncClient / UndoManager / stores / Markdown round-trip. Zero dependencies, zero DOM.",
+  "license": "MIT",
+  "main": "ruisi-core.js",
+  "browser": "ruisi-core.js",
+  "unpkg": "ruisi-core.js",
+  "exports": {
+    ".": {
+      "require": "./ruisi-core.js",
+      "import": "./ruisi-core.js",
+      "default": "./ruisi-core.js"
+    }
+  },
+  "files": [
+    "ruisi-core.js",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node test.js"
+  },
+  "keywords": [
+    "crdt",
+    "collaboration",
+    "editor",
+    "sync",
+    "markdown"
+  ]
+}

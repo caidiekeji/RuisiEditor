@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruisi 思维导图 — 多人实时协作</title>
+<style>
+  /* ═══ 设计 token（与表格/编辑器应用同一套冷静克制风格） ═══ */
+  :root {
+    --bg: #F5F7FA; --panel: #FFFFFF; --line: #E3E8EF; --line2: #D5DBE3;
+    --ink: #24292E; --ink2: #5A6472; --ink3: #8A93A0;
+    --accent: #3E7BC4; --accent-soft: #EAF1FA;
+    --ok: #4C8A4F; --warn: #D4A85E; --bad: #B4543F;
+    --radius: 8px; --shadow: 0 4px 16px rgba(15,23,34,.08);
+    font-size: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; flex-direction: column;
+    font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink); background: var(--bg); overflow: hidden;
+  }
+
+  /* ═══ 顶栏 ═══ */
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; height: 48px; flex: none;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; }
+  .logo svg { width: 20px; height: 20px; color: var(--accent); }
+  .vsep { width: 1px; height: 22px; background: var(--line); flex: none; }
+  .grow { flex: 1; }
+
+  /* 工具栏按钮（Primitive: ToolButton，线性图标 16×16 / 1.5 描边） */
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--ink2); cursor: pointer; padding: 0;
+  }
+  .tbtn svg { width: 16px; height: 16px; }
+  .tbtn:hover { background: var(--accent-soft); color: var(--accent); }
+  .tbtn:active { transform: translateY(.5px); }
+  .tbtn.danger:hover { background: #FBEDEA; color: var(--bad); }
+
+  /* 协作面板 */
+  .collab { display: flex; align-items: center; gap: 6px; }
+  .collab input {
+    height: 28px; border: 1px solid var(--line2); border-radius: 6px;
+    padding: 0 8px; font: inherit; font-size: 12.5px; color: var(--ink); background: #fff;
+  }
+  .collab input:focus { outline: none; border-color: var(--accent); }
+  .collab input[type=color] { width: 28px; padding: 2px; cursor: pointer; }
+  #i-room { width: 90px; } #i-name { width: 80px; } #i-url { width: 170px; }
+  .btn {
+    height: 28px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 6px;
+    background: var(--accent); color: #fff; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .btn:hover { opacity: .9; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #B0B8C4; flex: none; }
+  .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.fatal { background: var(--bad); }
+  #status-text { font-size: 12px; color: var(--ink2); white-space: nowrap; }
+  .peers { display: flex; gap: 4px; flex-wrap: nowrap; max-width: 220px; overflow: hidden; }
+  .peer { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+
+  /* ═══ 画布 ═══ */
+  main { position: relative; flex: 1; overflow: hidden; }
+  #mm-svg { width: 100%; height: 100%; display: block; cursor: grab; background:
+    radial-gradient(circle, #E9EDF3 1px, transparent 1px) 0 0 / 22px 22px, var(--bg); }
+  #mm-svg:active { cursor: grabbing; }
+  .mm-node rect { transition: filter .12s; }
+  .mm-node:hover rect { filter: brightness(.97); }
+  .mm-node.sel rect { filter: drop-shadow(0 1px 4px rgba(62,123,196,.35)); }
+  .mm-node.drop-ok rect { stroke: var(--accent) !important; stroke-width: 2.6 !important; stroke-dasharray: 5 3; }
+  .mm-node text { user-select: none; pointer-events: none; }
+
+  /* 状态栏 */
+  #mm-stat {
+    position: absolute; left: 12px; bottom: 10px;
+    font-size: 12px; color: var(--ink2);
+    background: rgba(255,255,255,.85); border: 1px solid var(--line);
+    border-radius: 999px; padding: 3px 12px; pointer-events: none;
+  }
+  /* 快捷键提示 */
+  .hints {
+    position: absolute; right: 12px; bottom: 10px;
+    font-size: 11.5px; color: var(--ink3);
+    background: rgba(255,255,255,.85); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 10px; pointer-events: none; max-width: 60vw;
+  }
+  .hints kbd {
+    font: 11px ui-monospace, Menlo, Consolas, monospace;
+    background: #F0F3F7; border: 1px solid var(--line2); border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 4px; color: var(--ink2);
+  }
+
+  /* 节点编辑输入框（覆盖在节点上） */
+  .mm-edit {
+    position: fixed; z-index: 60; height: 28px;
+    border: 1.5px solid var(--accent); border-radius: 6px;
+    padding: 0 8px; font: inherit; font-size: 13.5px; color: var(--ink);
+    background: #fff; box-shadow: var(--shadow); outline: none;
+  }
+
+  /* 颜色弹层 */
+  .mm-pop {
+    position: fixed; z-index: 80; background: #fff; border: 1px solid var(--line2);
+    border-radius: 8px; padding: 8px; box-shadow: var(--shadow);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .mm-pop button { width: 24px; height: 24px; border-radius: 5px; cursor: pointer; padding: 0; }
+  .mm-pop button:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* 轻提示 */
+  #mm-toast {
+    position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%);
+    z-index: 99; background: #24292E; color: #fff; font-size: 12.5px;
+    padding: 6px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .18s;
+  }
+  #mm-toast.show { opacity: .92; }
+
+  @media (max-width: 900px) {
+    #i-url { width: 110px; }
+    .hints { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="10" cy="10" r="2.6"/>
+      <circle cx="3.6" cy="4.6" r="1.7"/><circle cx="3.6" cy="15.4" r="1.7"/>
+      <circle cx="16.4" cy="6.2" r="1.7"/><circle cx="16.4" cy="13.8" r="1.7"/>
+      <path d="M8.2 8.6L5 5.8M8.2 11.4L5 14.2M11.8 9.2l3.2-2.2M11.8 10.8l3.2 2.2"/>
+    </svg>
+    Ruisi 思维导图
+  </span>
+  <span class="vsep"></span>
+  <button class="tbtn" id="t-undo" title="撤销 (Ctrl+Z)"></button>
+  <button class="tbtn" id="t-redo" title="重做 (Ctrl+Y)"></button>
+  <span class="vsep"></span>
+  <button class="tbtn" id="t-child" title="新建子节点 (Tab)"></button>
+  <button class="tbtn" id="t-sib" title="新建同级节点 (Enter)"></button>
+  <button class="tbtn danger" id="t-del" title="删除节点 (Delete)"></button>
+  <button class="tbtn" id="t-color" title="节点颜色"></button>
+  <span class="vsep"></span>
+  <button class="tbtn" id="t-collapse" title="折叠/展开 (Space)"></button>
+  <button class="tbtn" id="t-expand" title="展开全部"></button>
+  <span class="vsep"></span>
+  <button class="tbtn" id="t-zout" title="缩小"></button>
+  <button class="tbtn" id="t-zin" title="放大"></button>
+  <button class="tbtn" id="t-fit" title="适应窗口"></button>
+  <span class="vsep"></span>
+  <button class="tbtn" id="t-import" title="导入大纲（Markdown）">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.2V3.2M5.4 5.6L8 3l2.6 2.6"/><path d="M3 10.2v1.8a1.6 1.6 0 0 0 1.6 1.6h6.8a1.6 1.6 0 0 0 1.6-1.6v-1.8"/></svg>
+  </button>
+  <button class="tbtn" id="t-export" title="导出大纲（Markdown）"></button>
+  <span class="grow"></span>
+  <div class="collab">
+    <span class="dot" id="dot"></span>
+    <span id="status-text">未连接</span>
+    <div class="peers" id="peers"></div>
+    <span class="vsep"></span>
+    <input id="i-room" title="房间（同房间实时协作）" placeholder="房间">
+    <input id="i-name" title="你的名字" placeholder="名字">
+    <input id="i-color" type="color" title="你的颜色">
+    <input id="i-url" title="协作服务器地址" placeholder="ws://host:8787/ws">
+    <button class="btn" id="btn-conn">连接</button>
+  </div>
+</header>
+
+<main>
+  <svg id="mm-svg" xmlns="http://www.w3.org/2000/svg">
+    <g id="mm-root"></g>
+  </svg>
+  <div id="mm-stat"></div>
+  <div class="hints">
+    <kbd>Tab</kbd> 子节点 · <kbd>Enter</kbd> 同级 · <kbd>双击</kbd> 编辑 · <kbd>拖拽节点</kbd> 换父级 ·
+    <kbd>空格</kbd> 折叠 · <kbd>滚轮</kbd> 缩放 · <kbd>Ctrl+Z/Y</kbd> 撤销重做
+  </div>
+</main>
+
+<input type="file" id="mm-file" accept=".md,.markdown,.txt,.opml" style="display:none">
+
+<script src="../../ruisi-core/ruisi-core.js" charset="utf-8"></script>
+<script src="../dist/ruisiedito.JS" charset="utf-8"></script>
+<script src="../dist/ruisi-sheet.core.js" charset="utf-8"></script>
+<script src="../dist/ruisi-mindmap.js" charset="utf-8"></script>
+</body>
+</html>
